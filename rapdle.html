@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RAPDLE — Indovina il pezzo</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Archivo+Black&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+  :root{
+    --bg: #0c0c0e;
+    --panel: #17171a;
+    --line: #2a2a2e;
+    --text: #f2f0ec;
+    --muted: #8c8a86;
+    --gold: #d4a72c;
+    --red: #c1272d;
+    --green: #3c8a4f;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(circle at 15% 0%, rgba(193,39,45,0.10), transparent 45%),
+      radial-gradient(circle at 85% 100%, rgba(212,167,44,0.08), transparent 45%),
+      var(--bg);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:28px 16px 60px;
+  }
+  .wrap{width:100%; max-width:480px;}
+
+  header{text-align:center; margin-bottom:22px;}
+  .tag{
+    display:inline-block;
+    font-size:11px;
+    letter-spacing:0.25em;
+    color:var(--gold);
+    border:1px solid var(--gold);
+    padding:3px 10px;
+    margin-bottom:10px;
+    text-transform:uppercase;
+  }
+  h1{
+    font-family:'Archivo Black', sans-serif;
+    font-size:38px;
+    line-height:0.95;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+    text-transform:uppercase;
+  }
+  h1 span{color:var(--red);}
+  .sub{color:var(--muted); font-size:13px; margin:0;}
+
+  .player-card{
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:4px;
+    padding:20px;
+    margin-bottom:18px;
+    position:relative;
+    overflow:hidden;
+  }
+  .player-card::before{
+    content:"";
+    position:absolute; top:0; left:0; right:0; height:3px;
+    background:linear-gradient(90deg, var(--red), var(--gold));
+  }
+
+  #ytplayer{display:none;}
+
+  .playbar{
+    display:flex;
+    align-items:center;
+    gap:14px;
+  }
+  #playBtn{
+    width:52px; height:52px;
+    border-radius:50%;
+    border:2px solid var(--gold);
+    background:transparent;
+    color:var(--gold);
+    font-size:18px;
+    cursor:pointer;
+    flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    transition:background .15s;
+  }
+  #playBtn:hover{background:rgba(212,167,44,0.12);}
+  #playBtn:disabled{opacity:0.35; cursor:not-allowed;}
+
+  .track-progress{flex:1;}
+  .segments{
+    display:flex;
+    gap:3px;
+    height:8px;
+    margin-bottom:6px;
+  }
+  .seg{
+    flex:1;
+    background:var(--line);
+    border-radius:2px;
+    overflow:hidden;
+    position:relative;
+  }
+  .seg.filled{background:var(--gold);}
+  .seg.current{background:var(--line);}
+  .seg.current::after{
+    content:"";
+    position:absolute; left:0; top:0; bottom:0;
+    width:0%;
+    background:var(--gold);
+    transition:width linear;
+  }
+  .time-label{font-size:11px; color:var(--muted); display:flex; justify-content:space-between;}
+
+  .attempts-row{display:flex; gap:5px; justify-content:center; margin-bottom:18px;}
+  .dot{
+    width:30px; height:30px;
+    border:1px solid var(--line);
+    border-radius:3px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:12px;
+    color:var(--muted);
+  }
+  .dot.used-wrong{border-color:var(--red); color:var(--red);}
+  .dot.used-correct{border-color:var(--green); background:rgba(60,138,79,0.15); color:var(--green);}
+  .dot.active{border-color:var(--gold); color:var(--gold);}
+
+  form{position:relative; margin-bottom:10px;}
+  #guessInput{
+    width:100%;
+    background:var(--panel);
+    border:1px solid var(--line);
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    font-size:14px;
+    padding:13px 14px;
+    border-radius:4px;
+    outline:none;
+  }
+  #guessInput:focus{border-color:var(--gold);}
+  #suggestions{
+    position:absolute;
+    top:calc(100% + 4px);
+    left:0; right:0;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:4px;
+    max-height:180px;
+    overflow-y:auto;
+    z-index:10;
+    display:none;
+  }
+  #suggestions.show{display:block;}
+  .sugg-item{
+    padding:10px 14px;
+    cursor:pointer;
+    font-size:13px;
+    border-bottom:1px solid var(--line);
+  }
+  .sugg-item:last-child{border-bottom:none;}
+  .sugg-item:hover, .sugg-item.hi{background:#232326;}
+  .sugg-item b{color:var(--gold);}
+
+  .btnrow{display:flex; gap:8px;}
+  button.action{
+    flex:1;
+    padding:13px;
+    border-radius:4px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:var(--text);
+    font-family:'JetBrains Mono', monospace;
+    font-size:13px;
+    cursor:pointer;
+    text-transform:uppercase;
+    letter-spacing:0.05em;
+  }
+  button.action.primary{background:var(--gold); color:#0c0c0e; border-color:var(--gold); font-weight:700;}
+  button.action:disabled{opacity:0.3; cursor:not-allowed;}
+  button.action:not(:disabled):hover{border-color:var(--gold);}
+
+  .guess-log{margin-top:16px; display:flex; flex-direction:column; gap:6px;}
+  .guess-item{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 12px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-left:3px solid var(--red);
+    border-radius:2px;
+    font-size:13px;
+  }
+  .guess-item.correct{border-left-color:var(--green);}
+
+  #result{
+    display:none;
+    text-align:center;
+    padding:22px;
+    background:var(--panel);
+    border:1px solid var(--line);
+    border-radius:4px;
+    margin-top:10px;
+  }
+  #result.show{display:block;}
+  #result h2{font-family:'Archivo Black', sans-serif; margin:0 0 8px; text-transform:uppercase; font-size:22px;}
+  #result.win h2{color:var(--green);}
+  #result.lose h2{color:var(--red);}
+  #result p{color:var(--muted); font-size:13px; margin:4px 0;}
+  #result a{color:var(--gold);}
+
+  footer{text-align:center; margin-top:26px; font-size:11px; color:var(--muted); line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="tag">Edizione • Rap Italiano</div>
+    <h1>RAP<span>DLE</span></h1>
+    <p class="sub">Ascolta l'intro, indovina il brano. 6 tentativi, ogni errore sblocca più secondi.</p>
+  </header>
+
+  <div class="player-card">
+    <div id="ytplayer"></div>
+    <div class="playbar">
+      <button id="playBtn">▶</button>
+      <div class="track-progress">
+        <div class="segments" id="segments"></div>
+        <div class="time-label"><span id="curSec">0s</span><span id="maxSec">/ 1s</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="attempts-row" id="attemptsRow"></div>
+
+  <form id="guessForm" autocomplete="off">
+    <input id="guessInput" type="text" placeholder="Titolo o artista..." />
+    <div id="suggestions"></div>
+  </form>
+  <div class="btnrow">
+    <button type="button" class="action" id="skipBtn">Salta →</button>
+    <button type="submit" form="guessForm" class="action primary" id="guessBtn">Indovina</button>
+  </div>
+
+  <div class="guess-log" id="guessLog"></div>
+
+  <div id="result">
+    <h2 id="resultTitle"></h2>
+    <p id="resultSong"></p>
+    <p id="resultArtist"></p>
+    <p><a id="resultYt" href="#" target="_blank">Guarda il video completo →</a></p>
+    <div class="btnrow" style="margin-top:14px;">
+      <button class="action primary" id="nextBtn">Prossimo brano</button>
+    </div>
+  </div>
+
+  <footer>
+    Audio riprodotto tramite player YouTube ufficiale.<br>
+    Playlist di partenza: 10 brani. Aggiungine altri modificando l'array SONGS nel codice.
+  </footer>
+</div>
+
+<script>
+// ---------------------------------------------------------------
+// PLAYLIST — aggiungi altre canzoni qui.
+// videoId = ID del video YouTube (dalla URL youtube.com/watch?v=XXXX)
+// startAt = secondo da cui parte l'estratto (es. l'inizio del ritornello)
+// ---------------------------------------------------------------
+const SONGS = [
+  { title: "Crazy Love", artist: "Marracash", videoId: "JHqxzM2tZHs", startAt: 30 },
+  { title: "90MIN", artist: "Salmo", videoId: "bz0qaxRGrdM", startAt: 25 },
+  { title: "Rockstar", artist: "Sfera Ebbasta", videoId: "x8fDlAunwAE", startAt: 20 },
+  { title: "Cenere", artist: "Lazza", videoId: "A5ab7U9RVLE", startAt: 15 },
+  { title: "081", artist: "Geolier", videoId: "Jufw0fwANoc", startAt: 25 },
+  // esempi da completare — cerca "NOME CANZONE video ufficiale" su YouTube e copia l'ID dalla URL
+  { title: "Gucci Gang", artist: "Guè", videoId: "", startAt: 20 },
+  { title: "Superclassico", artist: "Ernia", videoId: "", startAt: 20 },
+  { title: "Insuperabile", artist: "Rkomi", videoId: "", startAt: 20 },
+  { title: "Billy", artist: "Capo Plaza", videoId: "", startAt: 20 },
+  { title: "Cara Italia", artist: "Ghali", videoId: "", startAt: 20 },
+].filter(s => s.videoId); // ignora quelle senza ID finché non le completi
+
+const MAX_ATTEMPTS = 6;
+const SEGMENT_SECONDS = [1, 2, 4, 7, 11, 16]; // durata clip ad ogni tentativo
+
+let player, currentSong, attempt = 0, solved = false, playerReady = false;
+
+function pickSong(){
+  currentSong = SONGS[Math.floor(Math.random() * SONGS.length)];
+}
+
+// ---- YouTube IFrame API ----
+function loadYT(){
+  const tag = document.createElement('script');
+  tag.src = "https://www.youtube.com/iframe_api";
+  document.body.appendChild(tag);
+}
+window.onYouTubeIframeAPIReady = function(){
+  player = new YT.Player('ytplayer', {
+    height: '0', width: '0',
+    playerVars: { controls: 0 },
+    events: {
+      onReady: () => { playerReady = true; setupSong(); }
+    }
+  });
+};
+loadYT();
+
+function setupSong(){
+  if(!currentSong) pickSong();
+  if(player && playerReady){
+    player.cueVideoById(currentSong.videoId, currentSong.startAt);
+  }
+}
+
+function renderAttempts(){
+  const row = document.getElementById('attemptsRow');
+  row.innerHTML = '';
+  for(let i=0;i<MAX_ATTEMPTS;i++){
+    const d = document.createElement('div');
+    d.className = 'dot' + (i===attempt && !solved ? ' active' : '');
+    d.textContent = SEGMENT_SECONDS[i] + 's';
+    row.appendChild(d);
+  }
+}
+
+function renderSegments(){
+  const wrap = document.getElementById('segments');
+  wrap.innerHTML = '';
+  for(let i=0;i<MAX_ATTEMPTS;i++){
+    const s = document.createElement('div');
+    s.className = 'seg' + (i < attempt ? ' filled' : (i===attempt ? ' current' : ''));
+    wrap.appendChild(s);
+  }
+  document.getElementById('maxSec').textContent = '/ ' + SEGMENT_SECONDS[Math.min(attempt, MAX_ATTEMPTS-1)] + 's';
+}
+
+let playTimer, tickTimer;
+document.getElementById('playBtn').onclick = () => {
+  if(!playerReady || solved) return;
+  const dur = SEGMENT_SECONDS[Math.min(attempt, MAX_ATTEMPTS-1)];
+  player.seekTo(currentSong.startAt, true);
+  player.playVideo();
+  document.getElementById('playBtn').disabled = true;
+  document.getElementById('curSec').textContent = '0s';
+  let elapsed = 0;
+  clearInterval(tickTimer);
+  tickTimer = setInterval(()=>{
+    elapsed += 0.1;
+    document.getElementById('curSec').textContent = Math.min(elapsed,dur).toFixed(1)+'s';
+    const segEl = document.querySelectorAll('.seg.current')[0];
+    if(segEl){
+      segEl.style.background = `linear-gradient(90deg, var(--gold) ${Math.min(elapsed/dur,1)*100}%, var(--line) 0%)`;
+    }
+    if(elapsed >= dur){
+      clearInterval(tickTimer);
+      player.pauseVideo();
+      document.getElementById('playBtn').disabled = false;
+    }
+  }, 100);
+};
+
+// ---- autocomplete ----
+const input = document.getElementById('guessInput');
+const suggBox = document.getElementById('suggestions');
+input.addEventListener('input', () => {
+  const q = input.value.trim().toLowerCase();
+  suggBox.innerHTML = '';
+  if(!q){ suggBox.classList.remove('show'); return; }
+  const matches = SONGS.filter(s => (s.title+' '+s.artist).toLowerCase().includes(q)).slice(0,6);
+  if(!matches.length){ suggBox.classList.remove('show'); return; }
+  matches.forEach(s => {
+    const item = document.createElement('div');
+    item.className = 'sugg-item';
+    item.innerHTML = `<b>${s.title}</b> — ${s.artist}`;
+    item.onclick = () => { input.value = s.title + ' — ' + s.artist; suggBox.classList.remove('show'); };
+    suggBox.appendChild(item);
+  });
+  suggBox.classList.add('show');
+});
+document.addEventListener('click', (e) => {
+  if(!suggBox.contains(e.target) && e.target !== input) suggBox.classList.remove('show');
+});
+
+function normalize(s){
+  return s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+}
+
+function logGuess(text, correct){
+  const log = document.getElementById('guessLog');
+  const item = document.createElement('div');
+  item.className = 'guess-item' + (correct ? ' correct' : '');
+  item.textContent = (correct ? '✓ ' : '✗ ') + text;
+  log.prepend(item);
+}
+
+function endGame(win){
+  solved = true;
+  clearInterval(tickTimer);
+  if(player) player.pauseVideo();
+  const res = document.getElementById('result');
+  res.classList.add('show', win ? 'win' : 'lose');
+  document.getElementById('resultTitle').textContent = win ? 'Indovinato!' : 'Peccato.';
+  document.getElementById('resultSong').textContent = currentSong.title;
+  document.getElementById('resultArtist').textContent = currentSong.artist;
+  document.getElementById('resultYt').href = 'https://youtube.com/watch?v=' + currentSong.videoId;
+  document.getElementById('guessInput').disabled = true;
+  document.getElementById('guessBtn').disabled = true;
+  document.getElementById('skipBtn').disabled = true;
+}
+
+document.getElementById('guessForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if(solved) return;
+  const raw = input.value.trim();
+  if(!raw) return;
+  const norm = normalize(raw);
+  const correct = norm.includes(normalize(currentSong.title)) || normalize(currentSong.title).includes(norm);
+  logGuess(raw, correct);
+  input.value = '';
+  suggBox.classList.remove('show');
+  if(correct){
+    endGame(true);
+  } else {
+    attempt++;
+    if(attempt >= MAX_ATTEMPTS){
+      endGame(false);
+    } else {
+      renderAttempts();
+      renderSegments();
+    }
+  }
+});
+
+document.getElementById('skipBtn').onclick = () => {
+  if(solved) return;
+  logGuess('(saltato)', false);
+  attempt++;
+  if(attempt >= MAX_ATTEMPTS){
+    endGame(false);
+  } else {
+    renderAttempts();
+    renderSegments();
+  }
+};
+
+document.getElementById('nextBtn').onclick = () => {
+  attempt = 0; solved = false;
+  document.getElementById('result').classList.remove('show','win','lose');
+  document.getElementById('guessLog').innerHTML = '';
+  document.getElementById('guessInput').disabled = false;
+  document.getElementById('guessBtn').disabled = false;
+  document.getElementById('skipBtn').disabled = false;
+  pickSong();
+  setupSong();
+  renderAttempts();
+  renderSegments();
+};
+
+renderAttempts();
+renderSegments();
+</script>
+</body>
+</html>
