@@ -70,7 +70,7 @@
     background:linear-gradient(90deg, var(--red), var(--gold));
   }
 
-  #ytplayer{display:none;}
+  #ytplayer{position:absolute; width:1px; height:1px; overflow:hidden; opacity:0.01; pointer-events:none;}
 
   .playbar{
     display:flex;
@@ -276,13 +276,9 @@ const SONGS = [
   { title: "Rockstar", artist: "Sfera Ebbasta", videoId: "x8fDlAunwAE", startAt: 20 },
   { title: "Cenere", artist: "Lazza", videoId: "A5ab7U9RVLE", startAt: 15 },
   { title: "081", artist: "Geolier", videoId: "Jufw0fwANoc", startAt: 25 },
-  // esempi da completare — cerca "NOME CANZONE video ufficiale" su YouTube e copia l'ID dalla URL
-  { title: "Gucci Gang", artist: "Guè", videoId: "", startAt: 20 },
-  { title: "Superclassico", artist: "Ernia", videoId: "", startAt: 20 },
-  { title: "Insuperabile", artist: "Rkomi", videoId: "", startAt: 20 },
-  { title: "Billy", artist: "Capo Plaza", videoId: "", startAt: 20 },
-  { title: "Cara Italia", artist: "Ghali", videoId: "", startAt: 20 },
-].filter(s => s.videoId); // ignora quelle senza ID finché non le completi
+  // per aggiungere altre canzoni: cerca "NOME CANZONE video ufficiale" su YouTube,
+  // copia l'ID dalla URL (dopo v=) e aggiungi una riga come quelle sopra.
+];
 
 const MAX_ATTEMPTS = 6;
 const SEGMENT_SECONDS = [1, 2, 4, 7, 11, 16]; // durata clip ad ogni tentativo
@@ -290,7 +286,11 @@ const SEGMENT_SECONDS = [1, 2, 4, 7, 11, 16]; // durata clip ad ogni tentativo
 let player, currentSong, attempt = 0, solved = false, playerReady = false;
 
 function pickSong(){
-  currentSong = SONGS[Math.floor(Math.random() * SONGS.length)];
+  if(SONGS.length <= 1){ currentSong = SONGS[0]; return; }
+  let next;
+  do { next = SONGS[Math.floor(Math.random() * SONGS.length)]; }
+  while(currentSong && next.videoId === currentSong.videoId);
+  currentSong = next;
 }
 
 // ---- YouTube IFrame API ----
@@ -301,14 +301,34 @@ function loadYT(){
 }
 window.onYouTubeIframeAPIReady = function(){
   player = new YT.Player('ytplayer', {
-    height: '0', width: '0',
-    playerVars: { controls: 0 },
+    height: '90', width: '160',
+    playerVars: { controls: 0, playsinline: 1 },
     events: {
-      onReady: () => { playerReady = true; setupSong(); }
+      onReady: () => { playerReady = true; setupSong(); },
+      onStateChange: maskMediaSession,
+      onError: (e) => {
+        console.error('YouTube player error, code:', e.data, 'video:', currentSong && currentSong.videoId);
+        alert('Questo video non è riproducibile qui (codice ' + e.data + '). Provo a saltare al prossimo brano nella lista o segnalamelo.');
+      }
     }
   });
 };
 loadYT();
+
+// Prova a nascondere titolo/artista nella notifica di riproduzione del telefono.
+// Funziona parzialmente: dipende dal browser, potrebbe non sovrascrivere sempre i metadati di YouTube.
+function maskMediaSession(){
+  if('mediaSession' in navigator){
+    try{
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: '???',
+        artist: 'RAPDLE — indovina il pezzo',
+        album: ''
+      });
+      navigator.mediaSession.playbackState = 'playing';
+    }catch(e){}
+  }
+}
 
 function setupSong(){
   if(!currentSong) pickSong();
